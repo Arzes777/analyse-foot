@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analyste FC</title>
+<style>
+:root{--bg:#0b0f0d;--card:#141a17;--ink:#eef3ee;--mut:#8a948f;--line:#232c27;--acc:#c1ff72;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.4}
+main{max-width:560px;margin:0 auto;padding:18px 14px 40px}h1{font-size:22px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;margin-bottom:10px}
+button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#0b1500;font-weight:700;font-size:16px}
+button:disabled{opacity:.6}h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;color:var(--mut)}
+.big{font-size:38px;font-weight:800}.sc{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);gap:10px}
+.bar{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:10px 0 6px}.bar i{display:block}
+.leg{display:flex;justify-content:space-between;font-size:13px}.msg{color:var(--mut);font-size:14px}ul{padding-left:18px;margin:0}
+#res{display:none}.note{font-size:11px;color:var(--mut);text-align:center}
+</style></head><body><main>
+<h1>⚽ Analyste FC</h1>
+<div class="card">
+<input id="hn" placeholder="Équipe à domicile (ex : Real Madrid)" maxlength="40">
+<input id="an" placeholder="Équipe à l’extérieur (ex : PSV)" maxlength="40">
+<button id="go">Analyser le match</button><p class="msg" id="msg"></p></div>
+<div id="res">
+<div class="card"><div class="sc" style="border:0"><b id="t1"></b><b id="t2"></b></div>
+<div class="big" id="top"></div>
+<div class="bar"><i id="b1" style="background:#2f80ed"></i><i id="bn" style="background:#9aa4a8"></i><i id="b2" style="background:#f2994a"></i></div>
+<div class="leg"><span id="l1"></span><span id="ln"></span><span id="l2"></span></div></div>
+<div class="card"><h3>Scores probables</h3><div id="scores"></div></div>
+<div class="card"><h3>Confiance</h3><div class="big" id="cs"></div></div>
+<div class="card"><h3>Autres marchés</h3><div id="mk"></div></div>
+<div class="card"><h3>Facteurs clés</h3><ul id="kf"></ul></div>
+<div class="card"><h3>Données utilisées (5 derniers matchs)</h3><div id="dn"></div></div>
+</div>
+<p class="note">Analyse informative, aucun résultat garanti. Ceci n’est pas un service de paris.</p>
+</main><script>
+const $=i=>document.getElementById(i),pc=x=>Math.round(x*100);
+const row=(a,b)=>{const d=document.createElement('div');d.className='sc';const s=document.createElement('span');s.textContent=a;const e=document.createElement('b');e.textContent=b;d.append(s,e);return d};
+$('go').onclick=async()=>{
+  const h=$('hn').value.trim(),a=$('an').value.trim(),m=$('msg');m.textContent='';
+  if(!h||!a){m.textContent='Entre les deux équipes.';return}
+  const b=$('go');b.disabled=true;b.textContent='Analyse en cours…';
+  try{
+    const r=await fetch('/api/analyse?home='+encodeURIComponent(h)+'&away='+encodeURIComponent(a));
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Erreur');
+    const mx=Math.max(...d.p);
+    $('t1').textContent=d.home.name;$('t2').textContent=d.away.name;
+    $('top').textContent=pc(mx)+' % · '+(mx===d.p[0]?d.home.name:mx===d.p[2]?d.away.name:'Match nul');
+    $('b1').style.width=pc(d.p[0])+'%';$('bn').style.width=pc(d.p[1])+'%';$('b2').style.width=pc(d.p[2])+'%';
+    $('l1').textContent='1 · '+pc(d.p[0])+' %';$('ln').textContent='N · '+pc(d.p[1])+' %';$('l2').textContent='2 · '+pc(d.p[2])+' %';
+    $('scores').replaceChildren(...d.scores.map(s=>row(s[0]+'-'+s[1],pc(s[2])+' %')));
+    $('cs').textContent=d.conf+'/100 · '+(d.conf>=75?'Forte':d.conf>=55?'Modérée':'Faible');
+    $('mk').replaceChildren(row('Les deux équipes marquent',pc(d.btts)+' %'),row('Plus de 2,5 buts',pc(d.o25)+' %'),row('Buts attendus',d.lh.toFixed(1)+' – '+d.la.toFixed(1)));
+    $('kf').replaceChildren(...d.kf.map(x=>{const li=document.createElement('li');li.textContent=x;return li}));
+    const f=t=>t.gf.toFixed(1)+' marqués · '+t.ga.toFixed(1)+' encaissés · '+t.seq;
+    $('dn').replaceChildren(row(d.home.name,f(d.home)),row(d.away.name,f(d.away)));
+    $('res').style.display='block';$('res').scrollIntoView({behavior:'smooth'});
+  }catch(e){m.textContent=e.message}
+  b.disabled=false;b.textContent='Analyser le match';
+};
+</script></body></html>
